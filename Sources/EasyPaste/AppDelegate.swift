@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKeyController: HotKeyController!
     private var panelController: PanelController!
     private var statusItem: NSStatusItem!
+    private var statusMenu: NSMenu!
+    private weak var aboutPanel: NSPanel?
     private var lastTargetApplication: NSRunningApplication?
     private var activationObserver: NSObjectProtocol?
     private var isClearingLocalData = false
@@ -94,20 +96,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panelController.toggle(targetApplication: target)
     }
 
-    @objc private func showPanelFromMenu() {
-        togglePanel()
-    }
-
     @objc private func openSettingsFromMenu() {
         panelController.openSettingsFromMenu()
+    }
+
+    @objc private func openAboutFromMenu() {
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(nil)
+
+        guard let panel = NSApp.keyWindow as? NSPanel, panel !== aboutPanel else { return }
+        let heightIncrease: CGFloat = 28
+        var frame = panel.frame
+        frame.origin.y -= heightIncrease / 2
+        frame.size.height += heightIncrease
+        panel.setFrame(frame, display: false)
+        aboutPanel = panel
     }
 
     @objc private func quitFromMenu() {
         NSApp.terminate(nil)
     }
 
-    @objc private func clearLocalDataAndQuitFromMenu() {
-        confirmAndClearLocalData()
+    @objc private func handleStatusItemClick(_ sender: NSStatusBarButton) {
+        guard let event = NSApp.currentEvent, event.type == .rightMouseUp else {
+            togglePanel()
+            return
+        }
+
+        NSMenu.popUpContextMenu(statusMenu, with: event, for: sender)
     }
 
     private func setupStatusItem() {
@@ -115,16 +131,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.image = EasyPasteIcon.statusBarImage()
         statusItem.button?.imagePosition = .imageOnly
         statusItem.button?.toolTip = "Easy Paste"
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(handleStatusItemClick(_:))
+        statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
 
-        let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: L10n.t("menu.show"), action: #selector(showPanelFromMenu), keyEquivalent: ""))
-        menu.addItem(NSMenuItem(title: L10n.t("menu.settings"), action: #selector(openSettingsFromMenu), keyEquivalent: ","))
-        menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: L10n.t("menu.clearLocalDataAndQuit"), action: #selector(clearLocalDataAndQuitFromMenu), keyEquivalent: ""))
-        menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: L10n.t("menu.quit"), action: #selector(quitFromMenu), keyEquivalent: "q"))
-        menu.items.forEach { $0.target = self }
-        statusItem.menu = menu
+        statusMenu = NSMenu()
+        statusMenu.addItem(NSMenuItem(title: L10n.t("statusMenu.about"), action: #selector(openAboutFromMenu), keyEquivalent: ""))
+        statusMenu.addItem(NSMenuItem(title: L10n.t("statusMenu.settings"), action: #selector(openSettingsFromMenu), keyEquivalent: ","))
+        statusMenu.addItem(NSMenuItem(title: L10n.t("statusMenu.quit"), action: #selector(quitFromMenu), keyEquivalent: "q"))
+        statusMenu.items.forEach { $0.target = self }
     }
 
     private func confirmAndClearLocalData() {
