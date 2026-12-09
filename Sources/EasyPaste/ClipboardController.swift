@@ -404,8 +404,7 @@ final class ClipboardController {
         let kind = ClipboardFormatter.detectKind(normalized)
         let preview = ClipboardFormatter.preview(normalized, limit: 220)
         let title = titleForText(normalized)
-        let richPayload = (rtfData ?? htmlData).map { Data(":rich:".utf8) + $0 } ?? Data()
-        let hash = ClipboardHasher.hash(Data("text:\(normalized)".utf8) + richPayload)
+        let hash = ClipboardHasher.semanticTextHash(normalized)
         let frontmost = NSWorkspace.shared.frontmostApplication
         let item = ClipboardItem(
             kind: kind,
