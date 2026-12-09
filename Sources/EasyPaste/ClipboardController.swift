@@ -7,7 +7,7 @@ import EasyPasteCore
 final class ClipboardController {
     private let store: ClipboardStore
     private let onChange: () -> Void
-    private let pasteboard = NSPasteboard.general
+    private let pasteboard: NSPasteboard
     private var timer: Timer?
     private var lastChangeCount: Int
     private var lastSelfWriteChangeCount: Int?
@@ -28,10 +28,11 @@ final class ClipboardController {
 
     var isPaused = false
 
-    init(store: ClipboardStore, onChange: @escaping () -> Void) {
+    init(store: ClipboardStore, pasteboard: NSPasteboard = .general, onChange: @escaping () -> Void) {
         self.store = store
+        self.pasteboard = pasteboard
         self.onChange = onChange
-        lastChangeCount = NSPasteboard.general.changeCount
+        lastChangeCount = pasteboard.changeCount
     }
 
     func start() {
@@ -646,21 +647,15 @@ final class ClipboardController {
             return
         }
 
-        // Some apps look for URL pasteboard types instead of plain text when pasting links.
-        // Keep .string for universal paste, and add the standard URL flavors for link-aware apps.
-        pasteboard.setString(normalized, forType: .string)
-        pasteboard.setString(normalized, forType: .URL)
-        pasteboard.setString(normalized, forType: NSPasteboard.PasteboardType("public.url"))
-
-        if let url = URL(string: normalized),
-           let scheme = url.scheme?.lowercased(),
-           ["http", "https", "file", "ssh", "git"].contains(scheme) {
-            pasteboard.writeObjects([url as NSURL])
-            if url.isFileURL {
-                pasteboard.setString(normalized, forType: .fileURL)
-                pasteboard.setString(normalized, forType: NSPasteboard.PasteboardType("public.file-url"))
-            }
+        // Keep all representations on one item. Appending an NSURL after setString
+        // creates a second item, which file-aware apps paste as a duplicate file.
+        let pasteboardItem = NSPasteboardItem()
+        pasteboardItem.setString(normalized, forType: .string)
+        pasteboardItem.setString(normalized, forType: .URL)
+        if let url = URL(string: normalized), url.isFileURL {
+            pasteboardItem.setString(normalized, forType: .fileURL)
         }
+        pasteboard.writeObjects([pasteboardItem])
     }
 
     private func rtfData(for item: ClipboardItem) -> Data? {

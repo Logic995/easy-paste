@@ -28,6 +28,7 @@ let package = Package(
                 .linkedFramework("Vision")
             ]
         ),
-        .testTarget(name: "EasyPasteCoreTests", dependencies: ["EasyPasteCore"])
+        .testTarget(name: "EasyPasteCoreTests", dependencies: ["EasyPasteCore"]),
+        .testTarget(name: "EasyPasteTests", dependencies: ["EasyPaste"])
     ]
 )
