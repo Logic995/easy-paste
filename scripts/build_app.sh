@@ -27,14 +27,10 @@ if ! swift build -c release --arch arm64 --arch x86_64; then
   exit 1
 fi
 
-# 找到 universal 产物路径。
-BIN=""
-for cand in \
-  ".build/apple/Products/Release/$APP_NAME" \
-  ".build/release/$APP_NAME"; do
-  if [ -x "$cand" ]; then BIN="$cand"; break; fi
-done
-if [ -z "$BIN" ]; then
+# 使用本次构建配置的实际输出路径，避免选中旧构建目录里的历史产物。
+BIN_DIR="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
+BIN="$BIN_DIR/$APP_NAME"
+if [ ! -x "$BIN" ]; then
   echo "找不到 Universal release 二进制" >&2
   exit 1
 fi
